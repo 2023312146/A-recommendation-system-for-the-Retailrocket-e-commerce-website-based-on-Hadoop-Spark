@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+
+# Local Virtual Env and Large Binaries
+spark_env/
+spark_env.tar.gz
+
+# Datasets (Too large for git)
+Retailrocket_dataset/
+cleaned_results/
+
+# Trained Models (Too large for git, store in HDFS or DVC)
+model_store_stage4/
+model_store_stage5/
+model_store_transformer/
+saved_models/
+
+# System & Logs
+metastore_db/
+derby.log
+run_log.txt
+run_job.log
+nohup.out
+file:/
+
+# VS Code
+.vscode/

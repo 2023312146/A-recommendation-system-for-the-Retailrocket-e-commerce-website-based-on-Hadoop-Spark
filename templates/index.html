@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailRocket 推荐系统演示</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: #f4f4f9; color: #333; }
+        header { background-color: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 1.5rem; }
+        header .status { font-size: 0.9rem; opacity: 0.8; }
+        
+        .container { display: flex; height: calc(100vh - 60px); }
+        
+        /* Left Panel */
+        .sidebar { width: 350px; background-color: white; border-right: 1px solid #ddd; padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; box-shadow: 2px 0 5px rgba(0,0,0,0.05); }
+        .sidebar h2 { font-size: 1.2rem; border-bottom: 2px solid #3498db; padding-bottom: 0.5rem; margin-bottom: 1rem; color: #2c3e50; }
+        
+        .control-group { margin-bottom: 1rem; }
+        .control-group label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+        select { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
+        
+        .item-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 0.5rem; margin-top: 1rem; }
+        .item-tag { 
+            background-color: #ecf0f1; border: 1px solid #bdc3c7; border-radius: 4px; padding: 0.5rem; 
+            text-align: center; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; 
+        }
+        .item-tag:hover { background-color: #3498db; color: white; border-color: #2980b9; transform: translateY(-2px); }
+        .item-tag.selected { background-color: #2c3e50; color: white; border-color: #2c3e50; font-weight: bold; }
+
+        /* Right Panel */
+        .main-content { flex: 1; padding: 2rem; overflow-y: auto; }
+        .intro { background: white; padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+        
+        .card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: transform 0.2s; border-top: 4px solid #ddd; }
+        .card:hover { transform: translateY(-5px); }
+        
+        /* Model Specific Colors */
+        .card.m-pop { border-top-color: #e74c3c; } /* Red */
+        .card.m-icf { border-top-color: #f39c12; } /* Orange */
+        .card.m-als { border-top-color: #9b59b6; } /* Purple */
+        .card.m-ncf { border-top-color: #3498db; } /* Blue */
+        .card.m-din { border-top-color: #2ecc71; } /* Green */
+        .card.m-sas { border-top-color: #1abc9c; } /* Teal */
+        
+        .card-header { padding: 1rem; background-color: #f8f9fa; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .card-header h3 { margin: 0; font-size: 1.1rem; }
+        .card-body { padding: 1rem; }
+        
+        .reason { font-size: 0.85rem; color: #666; margin-bottom: 1rem; font-style: italic; background: #fafafa; padding: 0.5rem; border-radius: 4px; }
+        
+        .rec-item { display: flex; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #eee; }
+        .rec-item:last-child { border-bottom: none; }
+        .rec-id { font-weight: bold; color: #2c3e50; margin-right: 1rem; min-width: 60px; }
+        .rec-meta { font-size: 0.8rem; color: #7f8c8d; }
+        
+        .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; font-size: 1.5rem; color: #2c3e50; font-weight: bold; }
+        .hidden { display: none; }
+        
+        .selected-info { margin-top: 1rem; padding: 1rem; background: #e8f6f3; border-radius: 6px; border-left: 4px solid #1abc9c; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🛍️ RetailRocket 智能推荐演示</h1>
+    <div class="status" id="system-status">系统状态: 待机 (Mock User: <span id="user-id">...</span>)</div>
+</header>
+
+<div class="loading-overlay" id="loader">
+    正在加载推荐模型与数据索引... <br> (可能需要 1-2 分钟)
+</div>
+
+<div class="container">
+    <!-- Left Sidebar: Selection -->
+    <div class="sidebar">
+        <h2>🏷️ 选择商品</h2>
+        
+        <div class="control-group">
+            <label>1. 父类目 (Parent Category)</label>
+            <select id="parent-select" onchange="loadChildren()">
+                <option value="">-- 请选择 --</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>2. 子类目 (Sub Category)</label>
+            <select id="child-select" onchange="loadItems()" disabled>
+                <option value="">-- 请先选父类 --</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>3. 点击具体商品 (Item ID)</label>
+            <div id="item-list" class="item-list">
+                <div style="color: #999; font-size: 0.9rem;">(请先选择类目)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Content: Recommendations -->
+    <div class="main-content">
+        <div id="welcome-msg" class="intro">
+            <h3>👋 欢迎使用多模型推荐对比系统</h3>
+            <p>即使是点击同一个商品，不同的算法也会基于不同的逻辑（全局热度、共现关联、隐式反馈、序列特征、深度特征交叉）给出截然不同的推荐结果。</p>
+            <p>👉 请在左侧选择一个商品开始体验。</p>
+        </div>
+
+        <div id="result-area" class="hidden">
+            <div class="selected-info">
+                <strong>🎯 当前选中商品:</strong> <span id="current-item-id" style="font-size:1.2rem; margin: 0 10px;"></span> 
+                <span id="current-item-meta" style="color:#666;"></span>
+            </div>
+            
+            <h3 style="margin-top: 2rem; margin-bottom: 1rem;">🚀 6 大模型推荐结果对比</h3>
+            
+            <div class="model-grid">
+                <!-- M1: Popularity -->
+                <div class="card m-pop">
+                    <div class="card-header"><h3>🔥 Popularity (热度)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-pop"></div>
+                        <div id="list-pop"></div>
+                    </div>
+                </div>
+
+                <!-- M2: ItemCF -->
+                <div class="card m-icf">
+                    <div class="card-header"><h3>🔗 ItemCF (协同过滤)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-icf"></div>
+                        <div id="list-icf"></div>
+                    </div>
+                </div>
+
+                <!-- M3: ALS -->
+                <div class="card m-als">
+                    <div class="card-header"><h3>🧠 ALS (矩阵分解)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-als"></div>
+                        <div id="list-als"></div>
+                    </div>
+                </div>
+
+                <!-- M4: NCF -->
+                <div class="card m-ncf">
+                    <div class="card-header"><h3>🤖 NCF (神经协同)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-ncf"></div>
+                        <div id="list-ncf"></div>
+                    </div>
+                </div>
+
+                <!-- M5: DIN -->
+                <div class="card m-din">
+                    <div class="card-header"><h3>🎯 DIN-lite (注意力)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-din"></div>
+                        <div id="list-din"></div>
+                    </div>
+                </div>
+
+                <!-- M6: SASRec -->
+                <div class="card m-sas">
+                    <div class="card-header"><h3>⚡ SASRec-lite (序列)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-sas"></div>
+                        <div id="list-sas"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let categoryTree = [];
+    let currentRecs = {};
+
+    // Init
+    window.onload = async () => {
+        try {
+            const initRes = await fetch('/api/init');
+            const initData = await initRes.json();
+            document.getElementById('user-id').innerText = initData.user_id;
+            document.getElementById('system-status').innerText = "系统就绪";
+
+            const catRes = await fetch('/api/categories');
+            categoryTree = await catRes.json();
+            renderParents();
+            
+            document.getElementById('loader').classList.add('hidden');
+        } catch (e) {
+            alert("初始化失败，请检查后端服务是否启动");
+            console.error(e);
+        }
+    };
+
+    function renderParents() {
+        const sel = document.getElementById('parent-select');
+        categoryTree.forEach(node => {
+            const opt = document.createElement('option');
+            opt.value = node.id;
+            opt.innerText = `Cat ${node.id}`; // Category names are IDs in this dataset
+            sel.appendChild(opt);
+        });
+    }
+
+    function loadChildren() {
+        const pid = parseInt(document.getElementById('parent-select').value);
+        const childSel = document.getElementById('child-select');
+        childSel.innerHTML = '<option value="">-- 请选择 --</option>';
+        childSel.disabled = true;
+        document.getElementById('item-list').innerHTML = '<div style="color: #999;">(请选择子类目)</div>';
+
+        if (!pid) return;
+
+        const parentNode = categoryTree.find(n => n.id === pid);
+        if (parentNode && parentNode.children) {
+            parentNode.children.forEach(cid => {
+                const opt = document.createElement('option');
+                opt.value = cid;
+                opt.innerText = `Cat ${cid}`;
+                childSel.appendChild(opt);
+            });
+            childSel.disabled = false;
+        } else {
+            // No children, treat parent as leaf?
+             document.getElementById('item-list').innerHTML = '无子类目';
+        }
+    }
+
+    async function loadItems() {
+        const cid = document.getElementById('child-select').value;
+        const listDiv = document.getElementById('item-list');
+        listDiv.innerHTML = '加载中...';
+        
+        if (!cid) return;
+
+        try {
+            const res = await fetch(`/api/items/${cid}`);
+            const items = await res.json();
+            
+            listDiv.innerHTML = '';
+            if (items.length === 0) {
+                listDiv.innerHTML = '该类目下暂无热门商品';
+                return;
+            }
+
+            items.forEach(iid => {
+                const tag = document.createElement('div');
+                tag.className = 'item-tag';
+                tag.innerText = iid;
+                tag.onclick = () => selectItem(iid, tag);
+                listDiv.appendChild(tag);
+            });
+        } catch (e) {
+            listDiv.innerHTML = '加载失败';
+        }
+    }
+
+    async function selectItem(itemId, element) {
+        // Highlight UI
+        document.querySelectorAll('.item-tag').forEach(el => el.classList.remove('selected'));
+        element.classList.add('selected');
+
+        // Show Loading UI for Recs
+        document.getElementById('welcome-msg').classList.add('hidden');
+        document.getElementById('result-area').classList.remove('hidden');
+        // Clear previous
+        ['pop', 'icf', 'als', 'ncf', 'din', 'sas'].forEach(k => {
+            document.getElementById(`list-${k}`).innerHTML = '<div style="color:#999">计算中...</div>';
+        });
+
+        const res = await fetch(`/api/predict/${itemId}`);
+        const data = await res.json();
+        
+        // Render Input Info
+        document.getElementById('current-item-id').innerText = data.input_item.id;
+        document.getElementById('current-item-meta').innerText = 
+            `(Category: ${data.input_item.category}, Parent: ${data.input_item.parent})`;
+
+        // Render Models
+        renderModelResult('Popularity', 'pop', data.models['Popularity']);
+        renderModelResult('ItemCF', 'icf', data.models['ItemCF']);
+        renderModelResult('ALS', 'als', data.models['ALS']);
+        renderModelResult('NCF', 'ncf', data.models['NCF']);
+        renderModelResult('DIN-lite', 'din', data.models['DIN-lite']);
+        renderModelResult('SASRec-lite', 'sas', data.models['SASRec-lite']);
+    }
+
+    function renderModelResult(name, key, resultData) {
+        const reasonDiv = document.getElementById(`reason-${key}`);
+        const listDiv = document.getElementById(`list-${key}`);
+        
+        reasonDiv.innerText = resultData.reason;
+        listDiv.innerHTML = '';
+
+        if (!resultData.recs || resultData.recs.length === 0) {
+            listDiv.innerHTML = '<div style="padding:10px; color:#999;">无推荐结果</div>';
+            return;
+        }
+
+        resultData.recs.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'rec-item';
+            row.innerHTML = `
+                <div class="rec-id">Item ${item.id}</div>
+                <div class="rec-meta">
+                    Cat: ${item.category || 'NA'} <br>
+                    Parent: ${item.parent || 'NA'}
+                </div>
+            `;
+            listDiv.appendChild(row);
+        });
+    }
+
+</script>
+
+</body>
+</html>

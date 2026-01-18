@@ -1,0 +1,38 @@
+{
+  "Popularity": {
+    "Precision@10": 0.0011,
+    "Recall@10": 0.0083,
+    "NDCG@10": 0.0045,
+    "HitRate@10": 0.0111
+  },
+  "ItemCF": {
+    "Precision@10": 0.0006,
+    "Recall@10": 0.0006,
+    "NDCG@10": 0.0006,
+    "HitRate@10": 0.0056
+  },
+  "ALS": {
+    "Precision@10": 0.0022,
+    "Recall@10": 0.0178,
+    "NDCG@10": 0.0119,
+    "HitRate@10": 0.0222
+  },
+  "NCF": {
+    "Precision@10": 0.0,
+    "Recall@10": 0.0,
+    "NDCG@10": 0.0,
+    "HitRate@10": 0.0
+  },
+  "DIN-lite": {
+    "Precision@10": 0.0006,
+    "Recall@10": 0.0006,
+    "NDCG@10": 0.0006,
+    "HitRate@10": 0.0056
+  },
+  "SASRec-lite": {
+    "Precision@10": 0.0039,
+    "Recall@10": 0.0146,
+    "NDCG@10": 0.0115,
+    "HitRate@10": 0.0333
+  }
+}
