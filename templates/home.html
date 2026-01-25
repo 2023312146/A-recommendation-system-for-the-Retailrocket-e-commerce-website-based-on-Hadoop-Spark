@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailRocket Recommendation System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<header>
+    <h1>🛍️ RetailRocket Intelligent Recommendation System</h1>
+    <nav>
+        <a href="/" class="active">Home</a>
+        <a href="/recommend">Recommendation Demo</a>
+        <a href="/visualization">Data Visualization</a>
+    </nav>
+</header>
+
+<div class="main-content">
+    <div class="hero">
+        <h1>🚀 Welcome to RetailRocket Recommendation System</h1>
+        <p>Multi-model intelligent recommendation platform based on Spark + Deep Learning</p>
+        <a href="/recommend" class="cta-button">Start Experiencing Recommendations</a>
+    </div>
+
+    <div class="features">
+        <div class="feature-card">
+            <h3>🔥 Popularity Recommendation</h3>
+            <p>Based on site-wide user behavior statistics, recommend the currently hottest products to solve the cold start problem.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>🔗 Collaborative Filtering (ItemCF)</h3>
+            <p>Based on item co-occurrence relationships, discover product combinations that are "often purchased together" and provide precise association recommendations.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>🧠 Matrix Factorization (ALS)</h3>
+            <p>Capture deep user interests through implicit vector dot products, mining non-obvious associations like "beer and diapers".</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>🤖 Deep Learning (Transformer)</h3>
+            <p>Based on SASRec's self-attention mechanism, understand user behavior sequences and capture long-term interest changes.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>📊 Data Visualization</h3>
+            <p>Multi-dimensional data analysis charts, intuitively display key indicators such as user behavior distribution, product popularity, and model performance.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>⚡ Real-time Comparison</h3>
+            <p>Same product input, 4 models calculate in parallel, real-time comparison of recommendation result differences from different algorithms.</p>
+        </div>
+    </div>
+
+    <div class="intro" style="max-width: 800px; margin: 3rem auto; text-align: center;">
+        <h2>Tech Stack</h2>
+        <p style="line-height: 1.8;">
+            <strong>Backend:</strong> PySpark (Distributed Computing) + Flask (Web Service)<br>
+            <strong>Algorithms:</strong> Popularity + ItemCF + ALS + SASRec (Transformer)<br>
+            <strong>Data:</strong> Retailrocket E-commerce Dataset (1.4M+ user behavior records)<br>
+            <strong>Frontend:</strong> Native JavaScript + Chart.js (Visualization)
+        </p>
+    </div>
+</div>
+
+</body>
+</html>

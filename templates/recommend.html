@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recommendation Demo - RetailRocket</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/common.js"></script>
+    <style>
+        /* Category Tree Styles */
+        .category-browser {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .category-breadcrumb {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #fff;
+            border-radius: 5px;
+            font-size: 0.9rem;
+        }
+        .breadcrumb-item {
+            color: #007bff;
+            cursor: pointer;
+            padding: 3px 8px;
+            border-radius: 3px;
+        }
+        .breadcrumb-item:hover {
+            background: #e9ecef;
+        }
+        .breadcrumb-item.current {
+            color: #333;
+            font-weight: bold;
+            cursor: default;
+        }
+        .breadcrumb-sep {
+            color: #999;
+        }
+        .category-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+        .category-item {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+        }
+        .category-item:hover {
+            background: #007bff;
+            color: #fff;
+            border-color: #007bff;
+        }
+        .category-item .count {
+            font-size: 0.75rem;
+            color: #999;
+            margin-left: 5px;
+        }
+        .category-item:hover .count {
+            color: rgba(255,255,255,0.8);
+        }
+        .category-item.has-children::after {
+            content: " ▶";
+            font-size: 0.7rem;
+            opacity: 0.6;
+        }
+        
+        /* Product List Styles */
+        .items-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed #ddd;
+        }
+        .items-section h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 0.9rem;
+        }
+        .item-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .item-tag {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .item-tag:hover {
+            transform: scale(1.05);
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
+        }
+        .item-tag.selected {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 2px 10px rgba(245, 87, 108, 0.5);
+        }
+        
+        /* Selected Product Info */
+        .selected-item-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .selected-item-info h3 {
+            margin: 0 0 10px 0;
+            font-size: 1.1rem;
+        }
+        .selected-item-info .path {
+            font-size: 0.85rem;
+            opacity: 0.9;
+        }
+        
+        /* Recommendation Result Cards */
+        .rec-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .rec-item .item-id {
+            font-weight: bold;
+            color: #333;
+            min-width: 100px;
+        }
+        .rec-item .item-path {
+            font-size: 0.8rem;
+            color: #666;
+            flex: 1;
+        }
+        
+        /* Fallback Warning Styles */
+        .fallback-warning {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 5px;
+            padding: 10px;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            color: #856404;
+        }
+        .fallback-warning::before {
+            content: "⚠️ ";
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🛍️ RetailRocket Intelligent Recommendation Demo</h1>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/recommend" class="active">Recommendation Demo</a>
+        <a href="/visualization">Data Visualization</a>
+    </nav>
+    <div class="status" id="system-status">System Status: Standby (Mock User: <span id="user-id">...</span>)</div>
+</header>
+
+<div class="loading-overlay" id="loader">
+    Loading recommendation models and data index... <br> (May take 1-2 minutes)
+</div>
+
+<div class="container">
+    <!-- Left Sidebar: Selection -->
+    <div class="sidebar">
+        <h2>🏷️ Select Product</h2>
+
+        <!-- Direct Search -->
+        <div class="control-group" style="border-bottom: 2px dashed #eee; padding-bottom: 15px; margin-bottom: 15px;">
+            <label>🔎 Direct Search (Item ID)</label>
+            <div style="display: flex; gap: 5px;">
+                <input type="number" id="manual-id" placeholder="e.g.: 461686" style="flex:1;">
+                <button onclick="manualSelect()">Search</button>
+            </div>
+        </div>
+        
+        <!-- Category Browser -->
+        <div class="category-browser">
+            <label style="font-weight: bold; margin-bottom: 10px; display: block;">📂 Browse Category Tree</label>
+            
+            <!-- Breadcrumb Navigation -->
+            <div class="category-breadcrumb" id="breadcrumb">
+                <span class="breadcrumb-item current">🏠 Root Categories</span>
+            </div>
+            
+            <!-- Subcategory List -->
+            <div class="category-list" id="category-list">
+                <div style="color: #999;">Loading...</div>
+            </div>
+            
+            <!-- Product List -->
+            <div class="items-section" id="items-section" style="display: none;">
+                <h4>📦 Products in this category <span id="items-count"></span></h4>
+                <div class="item-grid" id="item-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Content: Recommendations -->
+    <div class="main-content">
+        <div id="welcome-msg" class="intro">
+            <h3>👋 Welcome to Multi-Model Recommendation Comparison System</h3>
+            <p>This system builds category hierarchy based on <strong>category_tree.csv</strong>.</p>
+            <p>Category tree logic: Each categoryid can have a parentid (parent category), when there is no parentid, it is a root category.</p>
+            <p>👉 Please browse the category tree on the left and select a product to start experiencing.</p>
+        </div>
+
+        <div id="result-area" class="hidden">
+            <!-- Selected Product Info -->
+            <div class="selected-item-info">
+                <h3>🎯 Currently selected product: <span id="current-item-id"></span></h3>
+                <div class="path" id="current-item-path">Category path: Loading...</div>
+            </div>
+            
+            <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">🚀 6 Model Recommendation Results Comparison</h3>
+            
+            <div class="model-grid">
+                <!-- M1: Popularity -->
+                <div class="card m-pop">
+                    <div class="card-header"><h3>🔥 Popularity</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-pop"></div>
+                        <div id="list-pop"></div>
+                    </div>
+                </div>
+
+                <!-- M2: ItemCF -->
+                <div class="card m-icf">
+                    <div class="card-header"><h3>🔗 ItemCF (Collaborative Filtering)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-icf"></div>
+                        <div id="list-icf"></div>
+                    </div>
+                </div>
+
+                <!-- M3: ALS -->
+                <div class="card m-als">
+                    <div class="card-header"><h3>🧠 ALS (Matrix Factorization)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-als"></div>
+                        <div id="list-als"></div>
+                    </div>
+                </div>
+
+                <!-- M4: Transformer -->
+                <div class="card m-ncf">
+                    <div class="card-header"><h3>🤖 Transformer (SASRec)</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-ncf"></div>
+                        <div id="list-ncf"></div>
+                    </div>
+                </div>
+
+                <!-- M5: Logistic Regression -->
+                <div class="card m-lr" style="border-color: #28a745;">
+                    <div class="card-header" style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%);"><h3>📊 Logistic Regression</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-lr"></div>
+                        <div id="list-lr"></div>
+                    </div>
+                </div>
+
+                <!-- M6: Random Forest -->
+                <div class="card m-rf" style="border-color: #17a2b8;">
+                    <div class="card-header" style="background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);"><h3>🌲 Random Forest</h3></div>
+                    <div class="card-body">
+                        <div class="reason" id="reason-rf"></div>
+                        <div id="list-rf"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Global State
+    let categoryPath = [];  // Current browsing category path [root, child1, child2, ...]
+    let currentCategoryId = null;
+
+    // Initialize
+    window.onload = async () => {
+        try {
+            await initSystem();
+            await loadRootCategories();
+            hideLoader();
+        } catch (e) {
+            showError("Initialization failed, please check if the backend service is started");
+            console.error(e);
+        }
+    };
+
+    // Load Root Categories
+    async function loadRootCategories() {
+        const res = await fetch('/api/category_tree');
+        const roots = await res.json();
+        categoryPath = [];
+        currentCategoryId = null;
+        renderBreadcrumb();
+        renderCategories(roots);
+        
+        // Clear product list
+        document.getElementById('items-section').style.display = 'none';
+        document.getElementById('item-list').innerHTML = '';
+    }
+
+    // Render Breadcrumb Navigation
+    function renderBreadcrumb() {
+        const container = document.getElementById('breadcrumb');
+        let html = '<span class="breadcrumb-item" onclick="loadRootCategories()">🏠 Root Categories</span>';
+        
+        for (let i = 0; i < categoryPath.length; i++) {
+            const catId = categoryPath[i];
+            html += '<span class="breadcrumb-sep">→</span>';
+            if (i === categoryPath.length - 1) {
+                html += `<span class="breadcrumb-item current">Category ${catId}</span>`;
+            } else {
+                html += `<span class="breadcrumb-item" onclick="navigateTo(${i})">Category ${catId}</span>`;
+            }
+        }
+        
+        container.innerHTML = html;
+    }
+
+    // Navigate to specified level
+    async function navigateTo(index) {
+        categoryPath = categoryPath.slice(0, index + 1);
+        const catId = categoryPath[index];
+        currentCategoryId = catId;
+        renderBreadcrumb();
+        
+        // Clear previous product list
+        document.getElementById('items-section').style.display = 'none';
+        document.getElementById('item-list').innerHTML = '';
+        
+        await loadCategoryChildren(catId);
+        await loadCategoryItems(catId);
+    }
+
+    // Render Category List
+    function renderCategories(categories) {
+        const container = document.getElementById('category-list');
+        
+        if (!categories || categories.length === 0) {
+            container.innerHTML = '<div style="color: #999;">No subcategories under this category</div>';
+            return;
+        }
+        
+        let html = '';
+        for (const cat of categories) {
+            const hasChildren = cat.has_children || (cat.children && cat.children.length > 0);
+            html += `
+                <div class="category-item ${hasChildren ? 'has-children' : ''}" 
+                     onclick="selectCategory(${cat.id}, ${hasChildren})">
+                    Category ${cat.id}
+                    <span class="count">(${cat.total_items} items)</span>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+    }
+
+    // Select Category
+    async function selectCategory(catId, hasChildren) {
+        categoryPath.push(catId);
+        currentCategoryId = catId;
+        renderBreadcrumb();
+        
+        // Clear previous product list and recommendation results
+        document.getElementById('items-section').style.display = 'none';
+        document.getElementById('item-list').innerHTML = '';
+        
+        // Load subcategories
+        await loadCategoryChildren(catId);
+        
+        // Load products in this category
+        await loadCategoryItems(catId);
+    }
+
+    // Load Subcategories
+    async function loadCategoryChildren(catId) {
+        const res = await fetch(`/api/category/${catId}/children`);
+        const children = await res.json();
+        renderCategories(children);
+    }
+
+    // Load Products in Category
+    async function loadCategoryItems(catId) {
+        const section = document.getElementById('items-section');
+        const listDiv = document.getElementById('item-list');
+        const countSpan = document.getElementById('items-count');
+        
+        section.style.display = 'block';
+        listDiv.innerHTML = '<div style="color: #999;">Loading products...</div>';
+        
+        try {
+            const res = await fetch(`/api/category/${catId}/items`);
+            const items = await res.json();
+            
+            countSpan.textContent = `(Total ${items.length} items)`;
+            
+            if (items.length === 0) {
+                listDiv.innerHTML = '<div style="color: #999;">No products available in this category</div>';
+                return;
+            }
+            
+            let html = '';
+            for (const itemId of items) {
+                html += `<div class="item-tag" onclick="selectItem(${itemId}, this)">${itemId}</div>`;
+            }
+            listDiv.innerHTML = html;
+        } catch (e) {
+            listDiv.innerHTML = '<div style="color: red;">Loading failed</div>';
+        }
+    }
+
+    // Manual Item ID Input
+    async function manualSelect() {
+        const id = document.getElementById('manual-id').value;
+        if (!id) return;
+        selectItem(parseInt(id), null);
+    }
+
+    // Select Product
+    async function selectItem(itemId, element) {
+        // Highlight selected
+        document.querySelectorAll('.item-tag').forEach(el => el.classList.remove('selected'));
+        if (element) element.classList.add('selected');
+
+        // Display result area
+        document.getElementById('welcome-msg').classList.add('hidden');
+        document.getElementById('result-area').classList.remove('hidden');
+        
+        // Display product info
+        document.getElementById('current-item-id').innerText = itemId;
+        document.getElementById('current-item-path').innerText = 'Category path: Loading...';
+        
+        // Clear and display loading status
+        ['pop', 'icf', 'als', 'ncf', 'lr', 'rf'].forEach(k => {
+            document.getElementById(`list-${k}`).innerHTML = '<div style="color:#999;">🚀 Calculating...</div>';
+            document.getElementById(`reason-${k}`).innerText = '';
+        });
+
+        // Get product info (including category path)
+        fetch(`/api/item/${itemId}`)
+            .then(res => res.json())
+            .then(data => {
+                const pathStr = data.category_path.length > 0 
+                    ? data.category_path.join(' → ') 
+                    : 'Unknown';
+                document.getElementById('current-item-path').innerText = `Category path: ${pathStr}`;
+            });
+
+        // Parallel requests for model predictions
+        fetchModel('pop', itemId, 'Popularity', 'pop');
+        fetchModel('itemcf', itemId, 'ItemCF', 'icf');
+        fetchModel('als', itemId, 'ALS', 'als');
+        fetchModel('transformer', itemId, 'Transformer', 'ncf');
+        fetchModel('lr', itemId, 'LogisticRegression', 'lr');
+        fetchModel('rf', itemId, 'RandomForest', 'rf');
+    }
+
+    // Request Model Prediction
+    async function fetchModel(type, itemId, name, uiKey) {
+        try {
+            const res = await fetch(`/api/predict/${type}/${itemId}`);
+            const data = await res.json();
+            renderModelResult(name, uiKey, data);
+        } catch (e) {
+            console.error(e);
+            document.getElementById(`list-${uiKey}`).innerHTML = '<div style="color:red">Calculation failed</div>';
+        }
+    }
+
+    // Render Model Results
+    function renderModelResult(name, key, resultData) {
+        const reasonDiv = document.getElementById(`reason-${key}`);
+        const listDiv = document.getElementById(`list-${key}`);
+        
+        reasonDiv.innerText = resultData.reason || '';
+        listDiv.innerHTML = '';
+        
+        // Display fallback warning (if exists)
+        if (resultData.is_fallback && resultData.fallback_reason) {
+            const warningDiv = document.createElement('div');
+            warningDiv.className = 'fallback-warning';
+            warningDiv.innerText = `Fallback to popular product recommendations. Reason: ${resultData.fallback_reason}`;
+            listDiv.appendChild(warningDiv);
+        }
+
+        if (!resultData.recs || resultData.recs.length === 0) {
+            listDiv.innerHTML += '<div style="padding:10px; color:#999;">No recommendations</div>';
+            return;
+        }
+
+        for (const item of resultData.recs) {
+            const pathStr = item.category_path && item.category_path.length > 0
+                ? item.category_path.join(' → ')
+                : 'Unknown';
+            
+            const row = document.createElement('div');
+            row.className = 'rec-item';
+            row.innerHTML = `
+                <div class="item-id">Item ${item.id}</div>
+                <div class="item-path">📂 ${pathStr}</div>
+            `;
+            listDiv.appendChild(row);
+        }
+    }
+</script>
+
+</body>
+</html>

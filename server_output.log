@@ -1,0 +1,65 @@
+nohup: 忽略输入
+[Server] Initializing System (PID: 35846)...
+[Server] Initializing Spark...
+ * Serving Flask app 'server'
+ * Debug mode: off
+INFO:werkzeug:[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://172.18.0.1:5000
+INFO:werkzeug:[33mPress CTRL+C to quit[0m
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/01/20 15:10:19 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[Stage 1:>                                                          (0 + 2) / 4][Stage 1:=============================>                             (2 + 2) / 4][Stage 1:============================================>              (3 + 1) / 4]                                                                                [Stage 3:>                                                          (0 + 2) / 4][Stage 3:==============>                                            (1 + 2) / 4][Stage 3:============================================>              (3 + 1) / 4]                                                                                [Stage 7:>                                                          (0 + 2) / 8][Stage 7:>                                                          (0 + 3) / 8][Stage 7:>                                                          (0 + 4) / 8][Stage 7:==============>                                            (2 + 2) / 8][Stage 7:======================>                                    (3 + 2) / 8][Stage 7:======================>                                    (3 + 3) / 8][Stage 7:=============================>                             (4 + 2) / 8][Stage 7:====================================>                      (5 + 2) / 8][Stage 7:============================================>              (6 + 2) / 8][Stage 7:===================================================>       (7 + 1) / 8]                                                                                INFO:predict_models:loading Popularity...
+[Stage 8:>                                                          (0 + 1) / 1]                                                                                INFO:predict_models:loading ItemCF...
+INFO:predict_models:loading ALS...
+INFO:predict_models:loading Transformer (SASRec)...
+INFO:predict_models:Building category index for fast lookup...
+INFO:predict_models:Category index built: 928 categories for ItemCF, 1063 for Transformer
+INFO:py4j.clientserver:Closing down clientserver connection
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:12:00] "[33mPOST /api/predict HTTP/1.1[0m" 404 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:12:38] "GET /api/predict/itemcf/461686 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:12:47] "GET /api/predict/pop/461686 HTTP/1.1" 200 -
+ERROR:predict_models:ALS recommendation failed for user 140693: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column or function parameter with name `user_id` cannot be resolved. Did you mean one of the following? [`visitorid`].;
+'Project ['user_id]
++- LogicalRDD [visitorid#137L], false
+
+WARNING:predict_models:ALS: falling back to category-based popularity
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:12:50] "GET /api/predict/als/461686 HTTP/1.1" 200 -
+INFO:py4j.clientserver:Closing down clientserver connection
+/home/hduser/桌面/project/predict_models.py:130: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  seqs = self.item_emb(torch.tensor(log_seqs, dtype=torch.long, device=device))
+/home/hduser/桌面/project/predict_models.py:138: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  timeline_mask = (torch.tensor(log_seqs == 0, dtype=torch.bool, device=device))
+INFO:predict_models:Transformer recommended: [461686, 9877, 218794]
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:12:51] "GET /api/predict/transformer/461686 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:13:01] "GET /api/category/1167/items HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:13:09] "GET /api/category/1167/items HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:04] "GET /recommend?id=344a8369-5072-400c-a902-33db1aaae4d9&vscodeBrowserReqId=1768893244242 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:04] "GET /static/css/style.css HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:04] "GET /static/js/common.js HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:04] "GET /api/init HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:05] "GET /api/category_tree HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:09] "GET /api/category/140/children HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:10] "GET /api/category/140/items HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:10] "GET /api/category/1486/children HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:10] "GET /api/category/1486/items HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:10] "GET /api/category/335/children HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:10] "GET /api/category/335/items HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:12] "GET /api/item/115095 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:12] "GET /api/predict/pop/115095 HTTP/1.1" 200 -
+INFO:predict_models:ItemCF: item 115095 not in similarity dict, trying category fallback
+INFO:predict_models:ItemCF: using proxy item 4237 from same category 1298
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:12] "GET /api/predict/itemcf/115095 HTTP/1.1" 200 -
+WARNING:predict_models:Transformer: items [115095] not in training set
+INFO:predict_models:Transformer: using proxy item 857 from same category 1298
+INFO:predict_models:Transformer recommended: [320130, 447661, 122604]
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:12] "GET /api/predict/transformer/115095 HTTP/1.1" 200 -
+ERROR:predict_models:ALS recommendation failed for user 140693: [UNRESOLVED_COLUMN.WITH_SUGGESTION] A column or function parameter with name `user_id` cannot be resolved. Did you mean one of the following? [`visitorid`].;
+'Project ['user_id]
++- LogicalRDD [visitorid#139L], false
+
+WARNING:predict_models:ALS: falling back to category-based popularity
+INFO:werkzeug:127.0.0.1 - - [20/Jan/2026 15:14:12] "GET /api/predict/als/115095 HTTP/1.1" 200 -
+INFO:py4j.clientserver:Closing down clientserver connection

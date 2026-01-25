@@ -290,21 +290,70 @@ def main():
         final_event_stats = events_cleaned.groupBy("event").count().orderBy("count", ascending=False)
         final_event_stats.show()
 
-        # 12. 保存结果到HDFS
+        # ---------------------------------------------------------
+        # 新增: 清洗其他三个数据集
+        # ---------------------------------------------------------
+        print("=" * 60)
+        print("正在清洗其他数据集 (Item Properties & Category Tree)...")
+        
+        # 清洗 Item Properties Part 1
+        print("处理 Item Properties Part 1...")
+        item_props1_cleaned = item_properties_part1_df.withColumn(
+            "datetime", from_unixtime(col("timestamp") / 1000).cast(TimestampType())
+        ).dropDuplicates()
+        
+        # 清洗 Item Properties Part 2
+        print("处理 Item Properties Part 2...")
+        item_props2_cleaned = item_properties_part2_df.withColumn(
+            "datetime", from_unixtime(col("timestamp") / 1000).cast(TimestampType())
+        ).dropDuplicates()
+        
+        # 清洗 Category Tree
+        print("处理 Category Tree...")
+        category_tree_cleaned = category_tree_df.dropDuplicates()
+
+        # 12. 保存所有结果到HDFS
         hdfs_output_dir = f"{hdfs_base_path}/cleaned_results"
         print(f"保存清洗结果到HDFS: {hdfs_output_dir}")
         
-        events_cleaned.write.mode("overwrite").csv(
-            f"{hdfs_output_dir}/events_cleaned", 
-            header=True
-        )
+        # 保存 Events
+        print("  - 保存 events_cleaned...")
+        events_cleaned.write.mode("overwrite").csv(f"{hdfs_output_dir}/events_cleaned", header=True)
+        
+        # 保存 Item Properties Part 1
+        print("  - 保存 item_properties_part1_cleaned...")
+        item_props1_cleaned.write.mode("overwrite").csv(f"{hdfs_output_dir}/item_properties_part1_cleaned", header=True)
+        
+        # 保存 Item Properties Part 2
+        print("  - 保存 item_properties_part2_cleaned...")
+        item_props2_cleaned.write.mode("overwrite").csv(f"{hdfs_output_dir}/item_properties_part2_cleaned", header=True)
+        
+        # 保存 Category Tree
+        print("  - 保存 category_tree_cleaned...")
+        category_tree_cleaned.write.mode("overwrite").csv(f"{hdfs_output_dir}/category_tree_cleaned", header=True)
         
         # 验证HDFS输出
         try:
-            output_path = spark._jvm.org.apache.hadoop.fs.Path(f"{hdfs_output_dir}/events_cleaned")
-            if fs.exists(output_path):
-                print("✅ 清洗结果已成功保存到HDFS")
-                
+            # 重新获取 fs 确保安全
+            fs = spark._jvm.org.apache.hadoop.fs.FileSystem.get(spark._jsc.hadoopConfiguration())
+            
+            datasets = [
+                "events_cleaned", 
+                "item_properties_part1_cleaned", 
+                "item_properties_part2_cleaned", 
+                "category_tree_cleaned"
+            ]
+            
+            success_count = 0
+            for ds in datasets:
+                output_path = spark._jvm.org.apache.hadoop.fs.Path(f"{hdfs_output_dir}/{ds}")
+                if fs.exists(output_path):
+                    print(f"✅ {ds} 已成功保存")
+                    success_count += 1
+                else:
+                    print(f"❌ {ds} 保存失败")
+
+            if success_count == 4:
                 # 保存质量报告
                 quality_report = spark.createDataFrame([
                     ("原始数据量", total_count),
@@ -320,15 +369,13 @@ def main():
                     header=True
                 )
                 print("✅ 质量报告已保存")
-            else:
-                print("❌ HDFS输出保存失败")
-        except:
-            print("⚠️  HDFS输出验证跳过")
+        except Exception as e:
+            print(f"⚠️  HDFS输出验证跳过: {e}")
 
         spark.stop()
         print("🎉 HDFS分布式数据清洗任务完成！")
-        print(f"✅ 最终数据质量: {final_count} 条有效记录")
-        print(f"✅ 数据保留率: {data_retention_rate:.2f}%")
+        print(f"✅ 最终数据质量(Events): {final_count} 条有效记录")
+        print(f"✅ 数据保留率(Events): {data_retention_rate:.2f}%")
 
     except Exception as e:
         print(f"❌ 任务执行失败: {e}")

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RetailRocket 推荐系统演示</title>
+    <title>RetailRocket Recommendation System Demo</title>
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: #f4f4f9; color: #333; }
         header { background-color: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
@@ -64,37 +64,46 @@
 <body>
 
 <header>
-    <h1>🛍️ RetailRocket 智能推荐演示</h1>
-    <div class="status" id="system-status">系统状态: 待机 (Mock User: <span id="user-id">...</span>)</div>
+    <h1>🛍️ RetailRocket Intelligent Recommendation Demo</h1>
+    <div class="status" id="system-status">System Status: Standby (Mock User: <span id="user-id">...</span>)</div>
 </header>
 
 <div class="loading-overlay" id="loader">
-    正在加载推荐模型与数据索引... <br> (可能需要 1-2 分钟)
+    Loading recommendation models and data index... <br> (May take 1-2 minutes)
 </div>
 
 <div class="container">
     <!-- Left Sidebar: Selection -->
     <div class="sidebar">
-        <h2>🏷️ 选择商品</h2>
+        <h2>🏷️ Select Product</h2>
+
+        <div class="control-group" style="border-bottom: 2px dashed #eee; padding-bottom: 15px; margin-bottom: 15px;">
+            <label>🔎 Direct Search (Item ID)</label>
+            <div style="display: flex; gap: 5px;">
+                <input type="number" id="manual-id" placeholder="No. example: 461686" style="flex:1; padding: 6px; border:1px solid #ddd; border-radius:4px;">
+                <button onclick="manualSelect()" style="padding: 6px 12px; background: #34495e; color: #fff; border: none; border-radius:4px; cursor: pointer;">Go</button>
+            </div>
+            <div style="font-size: 0.75rem; color: #999; margin-top: 5px;">(e.g. 81671, 9516, 461686)</div>
+        </div>
         
         <div class="control-group">
-            <label>1. 父类目 (Parent Category)</label>
+            <label>1. Parent Category</label>
             <select id="parent-select" onchange="loadChildren()">
-                <option value="">-- 请选择 --</option>
+                <option value="">-- Please select --</option>
             </select>
         </div>
         
         <div class="control-group">
-            <label>2. 子类目 (Sub Category)</label>
+            <label>2. Sub Category</label>
             <select id="child-select" onchange="loadItems()" disabled>
-                <option value="">-- 请先选父类 --</option>
+                <option value="">-- Please select parent first --</option>
             </select>
         </div>
         
         <div class="control-group">
-            <label>3. 点击具体商品 (Item ID)</label>
+            <label>3. Click on specific product (Item ID)</label>
             <div id="item-list" class="item-list">
-                <div style="color: #999; font-size: 0.9rem;">(请先选择类目)</div>
+                <div style="color: #999; font-size: 0.9rem;">(Please select category first)</div>
             </div>
         </div>
     </div>
@@ -102,23 +111,23 @@
     <!-- Right Content: Recommendations -->
     <div class="main-content">
         <div id="welcome-msg" class="intro">
-            <h3>👋 欢迎使用多模型推荐对比系统</h3>
-            <p>即使是点击同一个商品，不同的算法也会基于不同的逻辑（全局热度、共现关联、隐式反馈、序列特征、深度特征交叉）给出截然不同的推荐结果。</p>
-            <p>👉 请在左侧选择一个商品开始体验。</p>
+            <h3>👋 Welcome to Multi-Model Recommendation Comparison System</h3>
+            <p>Even clicking on the same product, different algorithms will give completely different recommendation results based on different logics (global popularity, co-occurrence association, implicit feedback, sequence features, deep feature crossing).</p>
+            <p>👉 Please select a product on the left to start experiencing.</p>
         </div>
 
         <div id="result-area" class="hidden">
             <div class="selected-info">
-                <strong>🎯 当前选中商品:</strong> <span id="current-item-id" style="font-size:1.2rem; margin: 0 10px;"></span> 
+                <strong>🎯 Currently selected product:</strong> <span id="current-item-id" style="font-size:1.2rem; margin: 0 10px;"></span> 
                 <span id="current-item-meta" style="color:#666;"></span>
             </div>
             
-            <h3 style="margin-top: 2rem; margin-bottom: 1rem;">🚀 6 大模型推荐结果对比</h3>
+            <h3 style="margin-top: 2rem; margin-bottom: 1rem;">🚀 4 Model Recommendation Results Comparison</h3>
             
             <div class="model-grid">
                 <!-- M1: Popularity -->
                 <div class="card m-pop">
-                    <div class="card-header"><h3>🔥 Popularity (热度)</h3></div>
+                    <div class="card-header"><h3>🔥 Popularity</h3></div>
                     <div class="card-body">
                         <div class="reason" id="reason-pop"></div>
                         <div id="list-pop"></div>
@@ -127,7 +136,7 @@
 
                 <!-- M2: ItemCF -->
                 <div class="card m-icf">
-                    <div class="card-header"><h3>🔗 ItemCF (协同过滤)</h3></div>
+                    <div class="card-header"><h3>🔗 ItemCF </h3></div>
                     <div class="card-body">
                         <div class="reason" id="reason-icf"></div>
                         <div id="list-icf"></div>
@@ -136,7 +145,7 @@
 
                 <!-- M3: ALS -->
                 <div class="card m-als">
-                    <div class="card-header"><h3>🧠 ALS (矩阵分解)</h3></div>
+                    <div class="card-header"><h3>🧠 ALS </h3></div>
                     <div class="card-body">
                         <div class="reason" id="reason-als"></div>
                         <div id="list-als"></div>
@@ -145,28 +154,10 @@
 
                 <!-- M4: NCF -->
                 <div class="card m-ncf">
-                    <div class="card-header"><h3>🤖 NCF (神经协同)</h3></div>
+                    <div class="card-header"><h3>🤖 Transformer (SASRec)</h3></div>
                     <div class="card-body">
                         <div class="reason" id="reason-ncf"></div>
                         <div id="list-ncf"></div>
-                    </div>
-                </div>
-
-                <!-- M5: DIN -->
-                <div class="card m-din">
-                    <div class="card-header"><h3>🎯 DIN-lite (注意力)</h3></div>
-                    <div class="card-body">
-                        <div class="reason" id="reason-din"></div>
-                        <div id="list-din"></div>
-                    </div>
-                </div>
-
-                <!-- M6: SASRec -->
-                <div class="card m-sas">
-                    <div class="card-header"><h3>⚡ SASRec-lite (序列)</h3></div>
-                    <div class="card-body">
-                        <div class="reason" id="reason-sas"></div>
-                        <div id="list-sas"></div>
                     </div>
                 </div>
             </div>
@@ -184,7 +175,7 @@
             const initRes = await fetch('/api/init');
             const initData = await initRes.json();
             document.getElementById('user-id').innerText = initData.user_id;
-            document.getElementById('system-status').innerText = "系统就绪";
+            document.getElementById('system-status').innerText = "System Ready";
 
             const catRes = await fetch('/api/categories');
             categoryTree = await catRes.json();
@@ -192,10 +183,23 @@
             
             document.getElementById('loader').classList.add('hidden');
         } catch (e) {
-            alert("初始化失败，请检查后端服务是否启动");
+            alert("Initialization failed, please check if the backend service is running");
             console.error(e);
         }
     };
+
+    function manualSelect() {
+        const id = document.getElementById('manual-id').value;
+        if (!id) return;
+        
+        // Deselect others
+        document.querySelectorAll('.item-tag').forEach(el => el.classList.remove('selected'));
+        
+        // Trigger generic selection logic
+        // We pass a dummy element or the input itself, but selectItem mainly uses it for visuals
+        // Let's just create a dummy object if needed, or handle null in selectItem
+        selectItem(id, document.getElementById('manual-id')); 
+    }
 
     function renderParents() {
         const sel = document.getElementById('parent-select');
@@ -210,7 +214,7 @@
     function loadChildren() {
         const pid = parseInt(document.getElementById('parent-select').value);
         const childSel = document.getElementById('child-select');
-        childSel.innerHTML = '<option value="">-- 请选择 --</option>';
+        childSel.innerHTML = '<option value="">-- Please select --</option>';
         childSel.disabled = true;
         document.getElementById('item-list').innerHTML = '<div style="color: #999;">(请选择子类目)</div>';
 
@@ -227,14 +231,14 @@
             childSel.disabled = false;
         } else {
             // No children, treat parent as leaf?
-             document.getElementById('item-list').innerHTML = '无子类目';
+             document.getElementById('item-list').innerHTML = 'No subcategories';
         }
     }
 
     async function loadItems() {
         const cid = document.getElementById('child-select').value;
         const listDiv = document.getElementById('item-list');
-        listDiv.innerHTML = '加载中...';
+        listDiv.innerHTML = 'Loading...';
         
         if (!cid) return;
 
@@ -244,7 +248,7 @@
             
             listDiv.innerHTML = '';
             if (items.length === 0) {
-                listDiv.innerHTML = '该类目下暂无热门商品';
+                listDiv.innerHTML = 'No popular items in this category';
                 return;
             }
 
@@ -256,7 +260,7 @@
                 listDiv.appendChild(tag);
             });
         } catch (e) {
-            listDiv.innerHTML = '加载失败';
+            listDiv.innerHTML = 'Loading failed';
         }
     }
 
@@ -268,27 +272,48 @@
         // Show Loading UI for Recs
         document.getElementById('welcome-msg').classList.add('hidden');
         document.getElementById('result-area').classList.remove('hidden');
-        // Clear previous
-        ['pop', 'icf', 'als', 'ncf', 'din', 'sas'].forEach(k => {
-            document.getElementById(`list-${k}`).innerHTML = '<div style="color:#999">计算中...</div>';
+        
+        // Reset Item Info
+        document.getElementById('current-item-id').innerText = itemId;
+        document.getElementById('current-item-meta').innerText = 'Loading...';
+        
+        // Clear previous results & Show Loading state
+        ['pop', 'icf', 'als', 'ncf'].forEach(k => {
+            document.getElementById(`list-${k}`).innerHTML = '<div style="color:#999;font-style:italic;">🚀 计算中...</div>';
+            document.getElementById(`reason-${k}`).innerText = '';
         });
 
-        const res = await fetch(`/api/predict/${itemId}`);
-        const data = await res.json();
-        
-        // Render Input Info
-        document.getElementById('current-item-id').innerText = data.input_item.id;
-        document.getElementById('current-item-meta').innerText = 
-            `(Category: ${data.input_item.category}, Parent: ${data.input_item.parent})`;
+        // 1. Get Item Info (Fast)
+        fetch(`/api/item/${itemId}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('current-item-meta').innerText = 
+                    `(Category: ${data.category}, Parent: ${data.parent})`;
+            });
 
-        // Render Models
-        renderModelResult('Popularity', 'pop', data.models['Popularity']);
-        renderModelResult('ItemCF', 'icf', data.models['ItemCF']);
-        renderModelResult('ALS', 'als', data.models['ALS']);
-        renderModelResult('NCF', 'ncf', data.models['NCF']);
-        renderModelResult('DIN-lite', 'din', data.models['DIN-lite']);
-        renderModelResult('SASRec-lite', 'sas', data.models['SASRec-lite']);
+        // 2. Fire Independent Model Requests (Parallel)
+        // Popularity
+        fetchModel('pop', itemId, 'Popularity');
+        // ItemCF
+        fetchModel('itemcf', itemId, 'ItemCF');
+        // ALS
+        fetchModel('als', itemId, 'ALS');
+        // Transformer (use 'transformer' as endpoint type, but UI component ID is still 'ncf')
+        fetchModel('transformer', itemId, 'Transformer(SASRec)', 'ncf');
     }
+
+    async function fetchModel(type, itemId, name, uiKey=null) {
+        const key = uiKey || type; // uiKey is optional override (e.g. transformer -> ncf div)
+        try {
+            const res = await fetch(`/api/predict/${type}/${itemId}`);
+            const data = await res.json();
+            renderModelResult(name, key, data);
+        } catch (e) {
+            console.error(e);
+            document.getElementById(`list-${key}`).innerHTML = '<div style="color:red">计算失败</div>';
+        }
+    }
+
 
     function renderModelResult(name, key, resultData) {
         const reasonDiv = document.getElementById(`reason-${key}`);

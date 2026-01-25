@@ -14,10 +14,6 @@ import random
 from typing import Dict, List, Tuple
 # import numpy as np  # 很多地方需用到，但在函数内引用也可，这里保留引用习惯
 import numpy as np
-try:
-    import torch
-except ImportError:
-    pass  # 后续通过 try-except 处理
 
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
@@ -28,7 +24,7 @@ from pyspark.ml.recommendation import ALS
 MODEL_BASE = "/home/hduser/桌面/project/model_store_stage4"
 HDFS_ROOT = "hdfs://node01:9000"
 HDFS_MODEL_BASE = f"{HDFS_ROOT}/user/hduser/project/model_store_stage4_hdfs"
-DEEP_SAMPLE_LIMIT = 200_000  # 限制深度模型采样量，避免单机跑太久
+DEEP_SAMPLE_LIMIT = 200_000  
 
 
 def ensure_clean_dir(path: str) -> None:
@@ -80,126 +76,6 @@ def format_items_with_category(items: List[int], cat_map: Dict[int, Tuple[int, i
             parent_txt = parent if parent is not None and parent != -1 else "root"
             formatted.append(f"{item} (类目:{cat}, 父类:{parent_txt})")
     return formatted
-
-
-def train_ncf_light(user_item_ratings, candidate_items: List[int]):
-    """轻量 NCF/NeuMF 训练（若 torch 可用）。返回可调用预测函数或 None。"""
-    try:
-        # 局部引用，避免无 torch 环境直接报错
-        import torch
-        from torch import nn, optim
-    except Exception as exc:  # noqa: BLE001
-        print(f"[告警] 未安装 torch，跳过 NCF: {exc}")
-        return None
-
-    print("\n[模型 4] 训练 NCF / NeuMF (轻量版)...")
-    pdf = user_item_ratings.limit(DEEP_SAMPLE_LIMIT).toPandas()
-    if pdf.empty:
-        print("[告警] 数据为空，跳过 NCF")
-        return None
-
-    # 建立 id 映射
-    users = pdf["visitorid"].unique()
-    items = pdf["itemid"].unique()
-    u2i = {u: idx for idx, u in enumerate(users)}
-    i2i = {it: idx for idx, it in enumerate(items)}
-
-    pdf["u_idx"] = pdf["visitorid"].map(u2i)
-    pdf["i_idx"] = pdf["itemid"].map(i2i)
-    ratings = torch.tensor(pdf["total_rating"].values, dtype=torch.float32)
-
-    # 负采样: 简单随机配对
-    # 正负样本 1:1
-    import numpy as np
-
-    neg_users = np.random.choice(pdf["u_idx"], size=len(pdf))
-    neg_items = np.random.choice(list(i2i.values()), size=len(pdf))
-    neg_labels = torch.zeros(len(pdf))
-    pos_labels = torch.ones(len(pdf))
-
-    u_tensor = torch.tensor(pdf["u_idx"].values, dtype=torch.long)
-    i_tensor = torch.tensor(pdf["i_idx"].values, dtype=torch.long)
-
-    inputs_u = torch.cat([u_tensor, torch.tensor(neg_users, dtype=torch.long)])
-    inputs_i = torch.cat([i_tensor, torch.tensor(neg_items, dtype=torch.long)])
-    labels = torch.cat([pos_labels, neg_labels])
-
-    class NeuMF(nn.Module):
-        def __init__(self, num_users, num_items, factors=16):
-            super().__init__()
-            self.user_gmf = nn.Embedding(num_users, factors)
-            self.item_gmf = nn.Embedding(num_items, factors)
-            self.user_mlp = nn.Embedding(num_users, factors)
-            self.item_mlp = nn.Embedding(num_items, factors)
-            self.mlp = nn.Sequential(
-                nn.Linear(factors * 2, factors * 2),
-                nn.ReLU(),
-                nn.Linear(factors * 2, factors),
-                nn.ReLU(),
-            )
-            self.fc = nn.Linear(factors * 2, 1)
-
-        def forward(self, u, i):
-            gmf = self.user_gmf(u) * self.item_gmf(i)
-            mlp = self.mlp(torch.cat([self.user_mlp(u), self.item_mlp(i)], dim=1))
-            x = torch.cat([gmf, mlp], dim=1)
-            return torch.sigmoid(self.fc(x)).squeeze(1)
-
-    model = NeuMF(len(users), len(items))
-    optimizer = optim.Adam(model.parameters(), lr=0.005)
-    bce = nn.BCELoss()
-
-    model.train()
-    epochs = 2
-    batch = 4096
-    for epoch in range(epochs):
-        perm = torch.randperm(len(labels))
-        inputs_u_e = inputs_u[perm]
-        inputs_i_e = inputs_i[perm]
-        labels_e = labels[perm]
-        for start in range(0, len(labels), batch):
-            end = start + batch
-            u_b = inputs_u_e[start:end]
-            i_b = inputs_i_e[start:end]
-            l_b = labels_e[start:end]
-            
-            pred = model(u_b, i_b)
-            loss = bce(pred, l_b)
-            
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-        print(f"NCF Epoch {epoch+1}/{epochs} loss={loss.item():.4f}")
-
-    # 保存模型与映射
-    ncf_dir = os.path.join(MODEL_BASE, "ncf_neumf")
-    ensure_clean_dir(ncf_dir)
-    torch.save({
-        "state_dict": model.state_dict(),
-        "u2i": u2i,
-        "i2i": i2i,
-        "users": list(users),
-        "items": list(items),
-    }, os.path.join(ncf_dir, "model.pt"))
-    print(f"NCF 模型已保存: {ncf_dir}")
-
-    # 推理函数：对指定用户，在候选集上打分
-    def predict(user_raw, candidates: List[int], k=3):
-        if user_raw not in u2i:
-            # 随机推荐或者降级到 Popularity
-            return candidates[:k]
-        u_idx = torch.tensor([u2i[user_raw]] * len(candidates), dtype=torch.long)
-        cand_idx = torch.tensor([i2i.get(c, 0) for c in candidates], dtype=torch.long)
-        model.eval()
-        with torch.no_grad():
-            scores = model(u_idx, cand_idx).numpy()
-        ranked = [c for _, c in sorted(zip(scores, candidates), reverse=True)]
-        return ranked[:k]
-
-    return predict
-
-
-
 
 
 def main():
@@ -273,7 +149,7 @@ def main():
     popularity_df = train_df.groupBy("itemid") \
         .agg(F.sum("total_rating").alias("popularity_score")) \
         .orderBy(F.desc("popularity_score")) \
-        .limit(20) # 取 Top 20
+        .limit(100) # 取 Top 100 (扩大覆盖范围)
     
     # 将热门商品收集到 Driver 端作为广播变量 (List)
     top_items = [row['itemid'] for row in popularity_df.collect()]
@@ -305,8 +181,8 @@ def main():
     print("\n[模型 2] 训练 ItemCF (Co-occurrence, Based on Train Set)...")
     
     # 为了防止计算量爆炸 (23万商品 x 23万商品)，我们只选取活跃商品进行相似度计算
-    # 选取 Top 20000 活跃商品构建相似度矩阵 (加大范围以覆盖更多长尾商品)
-    active_items = train_df.groupBy("itemid").count().orderBy(F.desc("count")).limit(20000).select("itemid")
+    # 选取 Top 50000 活跃商品构建相似度矩阵 (加大范围以覆盖更多长尾商品)
+    active_items = train_df.groupBy("itemid").count().orderBy(F.desc("count")).limit(50000).select("itemid")
     
     # 过滤数据仅保留活跃商品
     ratings_filtered = train_df.join(active_items, "itemid")
@@ -322,17 +198,17 @@ def main():
     .withColumnRenamed("count", "cooc_count")
     
     # 可以在这里引入余弦相似度公式，demo暂用共现次数代表相似度
-    # 每个商品只保留共现次数最高的 Top 5 相似商品
+    # 每个商品只保留共现次数最高的 Top 10 相似商品 (增加覆盖率)
     window_spec_sim = Window.partitionBy("item_a").orderBy(F.desc("cooc_count"))
     item_sim_matrix = item_pairs.withColumn("rank", F.row_number().over(window_spec_sim)) \
-        .filter(F.col("rank") <= 5) \
+        .filter(F.col("rank") <= 10) \
         .drop("rank")
         
     print("ItemCF 相似度矩阵构建完成 (部分展示):")
     item_sim_matrix.show(5)
 
     # 保存 ItemCF 相似度矩阵 (To HDFS)
-    itemcf_out = os.path.join(HDFS_MODEL_BASE, "itemcf_top5")
+    itemcf_out = os.path.join(HDFS_MODEL_BASE, "itemcf_top10")
     print(f"Saving ItemCF model to HDFS: {itemcf_out}")
     item_sim_matrix.write.mode("overwrite").parquet(itemcf_out)
     
@@ -377,20 +253,21 @@ def main():
     subprocess.call(cmd, shell=True)
 
     # ==========================================================
-    # 模型 4️⃣：NCF / NeuMF (轻量版，依赖 torch，可选)
-    # ==========================================================
-    ncf_predict_fn = train_ncf_light(train_df, top_items)
-
-
-
-    # ==========================================================
     # 演示：为随机选取的 3 个真实用户生成推荐列表及解释
+    # 注意：集群模式下演示部分需要所有节点有相同的Python环境
+    # 如果executor节点缺少环境，可以注释此部分，模型已成功保存
     # ==========================================================
     print("\n" + "="*30)
-    print("🚀 推荐结果演示 & 解释系统")
+    print("🚀 模型训练完成！")
     print("="*30)
+    print("✅ Popularity 模型已保存")
+    print("✅ ItemCF 模型已保存")
+    print("✅ ALS 模型已保存")
+    print("\n模型可以通过 predict_models.py 或 server.py 使用")
     
-    # 随机选 3 个有过购买行为的用户 (这样历史记录包含 transaction，demo 效果更好)
+    # 演示部分（集群模式可能需要所有节点配置相同环境）
+    # 如果需要运行演示，请确保所有executor节点都有 /home/hduser/桌面/project/spark_env/bin/python
+    """
     sample_users = events_scored.filter("event = 'transaction'").select("visitorid").distinct().limit(3).collect()
     sample_user_ids = [row.visitorid for row in sample_users]
     
@@ -432,7 +309,7 @@ def main():
                 print(f"🔗 [模型2-商品关联] 推荐: {format_items_with_category(recs, item_cat_map)}")
                 print(f"   💡 原因: 因为您刚刚浏览了商品 [{last_item}]，购买该商品的人通常也会看这些")
             else:
-                print(f"🔗 [模型2-商品关联] 暂无推荐 (该商品未包含在Top20000活跃商品中，属极冷门长尾)")
+                print(f"🔗 [模型2-商品关联] 暂无推荐 (该商品未包含在Top50000活跃商品中，属极冷门长尾)")
         else:
             print("🔗 [模型2-商品关联] 无历史记录，无法推荐")
 
@@ -453,19 +330,8 @@ def main():
             print(f"   💡 原因: 综合您的历史喜好，为您精选的“猜你喜欢”")
         else:
             print(f"🧠 [模型3-ALS深度] 无法计算隐向量推荐")
-
-        # ------------------------------------------------
-        # 推荐 4: NCF / NeuMF (若 torch 可用)
-        # ------------------------------------------------
-        if ncf_predict_fn:
-            ncf_recs = ncf_predict_fn(uid, top_items, k=3)
-            print(f"🔮 [模型4-NCF神经网络] 推荐: {format_items_with_category(ncf_recs, item_cat_map)}")
-            print(f"   💡 原因: 神经网络模型预测您对这些商品有高概率感兴趣")
-        else:
-            print(f"🔮 [模型4-NCF神经网络] 推荐: (模型未训练/缺torch)")
-
-
-
+    """
+    
     spark.stop()
 
 if __name__ == "__main__":

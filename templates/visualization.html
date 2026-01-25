@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Visualization - RetailRocket</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="/static/js/common.js"></script>
+</head>
+<body>
+
+<header>
+    <h1>📊 Data Visualization</h1>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/recommend">Recommendation Demo</a>
+        <a href="/visualization" class="active">Data Visualization</a>
+    </nav>
+    <div class="status" id="system-status">System Status: <span id="status-text">Standby</span></div>
+</header>
+
+<div class="loading-overlay hidden" id="loader">
+    Loading data...
+</div>
+
+<div class="main-content">
+    <div class="intro">
+        <h2>📈 RetailRocket Data Analysis Dashboard</h2>
+        <p>Real-time display of key indicators such as user behavior distribution, product popularity, and model performance</p>
+    </div>
+
+    <!-- Chart Control Panel -->
+    <div class="chart-container">
+        <div class="chart-header">
+            <h3>Select Chart Type</h3>
+            <div class="chart-controls">
+                <button class="active" onclick="switchChart('behavior')">User Behavior Distribution</button>
+                <button onclick="switchChart('popularity')">Top 20 Popular Products</button>
+                <button onclick="switchChart('timeline')">Time Trend</button>
+                <button onclick="switchChart('funnel')">Conversion Funnel</button>
+                <button onclick="switchChart('hourly')">Hourly Activity</button>
+                <button onclick="switchChart('dau')">Daily Active Users Trend</button>
+                <button onclick="switchChart('engagement')">User Engagement</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="chart-behavior" class="chart-container">
+        <div class="chart-header">
+            <h3>📊 User Behavior Distribution</h3>
+        </div>
+        <canvas id="behaviorChart" style="max-height: 400px;"></canvas>
+    </div>
+
+    <div id="chart-popularity" class="chart-container hidden">
+        <div class="chart-header">
+            <h3>🔥 Top 20 Popular Products</h3>
+        </div>
+        <canvas id="popularityChart" style="max-height: 400px;"></canvas>
+    </div>
+
+    <div id="chart-timeline" class="chart-container hidden">
+        <div class="chart-header">
+            <h3>📈 User Activity Time Trend</h3>
+        </div>
+        <canvas id="timelineChart" style="max-height: 400px;"></canvas>
+    </div>
+
+    <div id="chart-funnel" class="chart-container hidden">
+        <div class="chart-header">
+            <h3>📊 Conversion Funnel</h3>
+        </div>
+        <canvas id="funnelChart" style="max-height: 400px;"></canvas>
+    </div>
+
+    <div id="chart-hourly" class="chart-container hidden">
+        <div class="chart-header">
+            <h3>🕒 Hourly Activity</h3>
+        </div>
+        <canvas id="hourlyChart" style="max-height: 400px;"></canvas>
+    </div>
+
+    <div id="chart-dau" class="chart-container hidden">
+        <div class="chart-header">
+            <h3>📅 Daily Active Users Trend</h3>
+        </div>
+        <canvas id="dauChart" style="max-height: 400px;"></canvas>
+    </div>
+
+    <div id="chart-engagement" class="chart-container hidden">
+        <div class="chart-header">
+            <h3>👥 User Engagement</h3>
+        </div>
+        <canvas id="engagementChart" style="max-height: 400px;"></canvas>
+    </div>
+</div>
+
+<script>
+    let charts = {};
+    let currentChart = 'behavior';
+
+    // Initialize
+    window.onload = async () => {
+        try {
+            document.getElementById('status-text').innerText = 'Initializing...';
+            await loadChartData();
+            document.getElementById('status-text').innerText = 'Ready';
+        } catch (e) {
+            console.error(e);
+            showError("Failed to load data");
+        }
+    };
+
+    // Load Chart Data
+    async function loadChartData() {
+        showLoader('Loading data...');
+        
+        // 1. 用户行为分布
+        const behaviorData = await fetch('/api/viz/behavior_distribution').then(r => r.json());
+        createBehaviorChart(behaviorData);
+        
+        // 2. 热门商品
+        const popularityData = await fetch('/api/viz/top_items').then(r => r.json());
+        createPopularityChart(popularityData);
+        
+        // 3. 时间趋势
+        const timelineData = await fetch('/api/viz/timeline').then(r => r.json());
+        createTimelineChart(timelineData);
+        
+        // 4. 转化漏斗
+        const funnelData = await fetch('/api/viz/funnel').then(r => r.json());
+        createFunnelChart(funnelData);
+        
+        // 5. 每小时活跃度
+        const hourlyData = await fetch('/api/viz/hourly_distribution').then(r => r.json());
+        createHourlyChart(hourlyData);
+        
+        // 6. 日活跃用户趋势
+        const dauData = await fetch('/api/viz/dau_trend').then(r => r.json());
+        createDauChart(dauData);
+        
+        // 7. 用户参与度
+        const engagementData = await fetch('/api/viz/visitor_engagement').then(r => r.json());
+        createEngagementChart(engagementData);
+        
+        hideLoader();
+    }
+
+    // 创建用户行为分布饼图
+    function createBehaviorChart(data) {
+        const ctx = document.getElementById('behaviorChart').getContext('2d');
+        charts.behavior = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.values,
+                    backgroundColor: ['#3498db', '#f39c12', '#e74c3c']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    title: { display: true, text: 'Distribution of User Behavior Types' }
+                }
+            }
+        });
+    }
+
+    // 创建热门商品柱状图
+    function createPopularityChart(data) {
+        const ctx = document.getElementById('popularityChart').getContext('2d');
+        charts.popularity = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Popularity Score',
+                    data: data.values,
+                    backgroundColor: '#e74c3c'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    // 创建时间趋势折线图
+    function createTimelineChart(data) {
+        const ctx = document.getElementById('timelineChart').getContext('2d');
+        charts.timeline = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Active Users',
+                    data: data.values,
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: true }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    // 创建转化漏斗图
+    function createFunnelChart(data) {
+        const ctx = document.getElementById('funnelChart').getContext('2d');
+        charts.funnel = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: data.stages,
+                datasets: [{
+                    label: 'Number of Visitors',
+                    data: data.visitors,
+                    backgroundColor: ['#3498db', '#f1c40f', '#2ecc71']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'User Conversion Funnel' }
+                },
+                scales: {
+                    y: { 
+                        beginAtZero: true,
+                        type: 'logarithmic'
+                    }
+                }
+            }
+        });
+    }
+
+    // 创建每小时活跃度图
+    function createHourlyChart(data) {
+        const ctx = document.getElementById('hourlyChart').getContext('2d');
+        charts.hourly = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.hours,
+                datasets: [{
+                    label: 'Total Events',
+                    data: data.total_events,
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    yAxisID: 'y'
+                }, {
+                    label: 'Transaction count',
+                    data: data.transactions,
+                    borderColor: '#e74c3c',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: true },
+                    title: { display: true, text: 'Hourly Activity Distribution' }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Hour' }
+                    },
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: { display: true, text: 'Total number of events' }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        title: { display: true, text: 'Transaction count' },
+                        grid: {
+                            drawOnChartArea: false,
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 创建日活跃用户趋势图
+    function createDauChart(data) {
+        const ctx = document.getElementById('dauChart').getContext('2d');
+        charts.dau = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.dates,
+                datasets: [{
+                    label: 'Daily Active Users',
+                    data: data.dau_values,
+                    borderColor: '#8e44ad',
+                    backgroundColor: 'rgba(142, 68, 173, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Trend of Daily Active Users' }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    // 创建用户参与度饼图
+    function createEngagementChart(data) {
+        const ctx = document.getElementById('engagementChart').getContext('2d');
+        charts.engagement = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.values,
+                    backgroundColor: ['#95a5a6', '#2ecc71']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    title: { display: true, text: 'User Engagement Distribution' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.parsed;
+                                const percentage = data.percentages[context.dataIndex].toFixed(1);
+                                return `${label}: ${value.toLocaleString()} (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 切换图表
+    function switchChart(chartType) {
+        // 隐藏所有图表
+        ['behavior', 'popularity', 'timeline', 'funnel', 'hourly', 'dau', 'engagement'].forEach(type => {
+            document.getElementById(`chart-${type}`).classList.add('hidden');
+        });
+        
+        // 显示选中的图表
+        document.getElementById(`chart-${chartType}`).classList.remove('hidden');
+        currentChart = chartType;
+        
+        // 更新按钮状态
+        document.querySelectorAll('.chart-controls button').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        event.target.classList.add('active');
+    }
+</script>
+
+</body>
+</html>

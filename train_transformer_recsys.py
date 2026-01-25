@@ -475,5 +475,36 @@ def main():
 
     spark.stop()
 
+def evaluate_model(model, val_dataset, item_num, device, k=10, num_users=100):
+    model.eval()
+    hit, ndcg, mrr = [], [], []
+    users = np.random.choice(len(val_dataset), num_users, replace=False)
+    for idx in users:
+        input_ids, gt_item = val_dataset[idx]
+        input_ids = input_ids.unsqueeze(0).to(device)
+        gt_item = gt_item.item()
+        # 采样100个负样本+1个正样本
+        rand_candidates = np.random.randint(1, item_num+1, 100).tolist()
+        candidates = list(set(rand_candidates + [gt_item]))
+        scores = model.predict(input_ids, candidates).cpu().detach().numpy()[0]
+        # 排序
+        rank = np.argsort(scores)[::-1]
+        ranked_items = [candidates[i] for i in rank]
+        if gt_item in ranked_items[:k]:
+            hit.append(1)
+            rank_idx = ranked_items.index(gt_item)
+            ndcg.append(1 / np.log2(rank_idx + 2))
+            mrr.append(1 / (rank_idx + 1))
+        else:
+            hit.append(0)
+            ndcg.append(0)
+            mrr.append(0)
+    print(f"Hit@{k}: {np.mean(hit):.4f}")
+    print(f"NDCG@{k}: {np.mean(ndcg):.4f}")
+    print(f"MRR@{k}: {np.mean(mrr):.4f}")
+
+# 用法示例
+# evaluate_model(model, val_dataset, item_num, config.DEVICE, k=10, num_users=100)
+
 if __name__ == "__main__":
     main()
